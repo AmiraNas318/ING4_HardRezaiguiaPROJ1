@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard | CardioCare</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body {background: linear-gradient(135deg,#f4fafe,#e7f3ff 90%);font-family:'Montserrat',sans-serif;}
+    .card {background:#fff;border-radius:1.3rem;box-shadow:0 4px 24px #2563eb0f;}
+    h1 {background:linear-gradient(90deg,#2563eb 0%,#14b8a6 60%,#818cf8 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .hidden {display:none!important;}
+    section {margin-bottom:2.5rem;}
+    .btn-edit {background:#fbbf24!important;color:#222;}
+    .btn-delete {background:#fb7185!important;color:#fff;}
+    .btn-modify,.btn-delete {font-size:.92rem;padding:.32em .92em;}
+    .modal-backdrop {z-index:1;}
+    #debug {font-size:14px;color:#444;}
+  </style>
+</head>
+<body>
+<div id="debug"></div>
+<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+  <div class="container-fluid">
+    <span class="navbar-brand fw-bold fs-3 text-primary">CardioCare</span>
+    <a href="/logout" class="btn btn-outline-primary">Déconnexion</a>
+  </div>
+</nav>
+<div class="container mt-4">
+  <h1 class="mb-5 text-center">Dashboard</h1>
+
+  <!-- ADMIN VUE -->
+  <div id="vue-admin" class="hidden">
+    <section>
+      <div class="card p-4 mb-4">
+        <form id="add-user" class="row g-2 align-items-end">
+          <div class="col-md-2"><input type="text" id="nom" class="form-control" placeholder="Nom" required></div>
+          <div class="col-md-2"><input type="text" id="prenom" class="form-control" placeholder="Prénom" required></div>
+          <div class="col-md-3"><input type="email" id="email" class="form-control" placeholder="Email" required></div>
+          <div class="col-md-2"><input type="password" id="password" class="form-control" placeholder="Mot de passe" required></div>
+          <div class="col-md-2">
+            <select id="role" class="form-select" required>
+              <option value="">Rôle</option>
+              <option value="patient">Patient</option>
+              <option value="doctor">Médecin</option>
+            </select>
+          </div>
+          <div class="col-md-1"><button type="submit" class="btn btn-success">Ajouter</button></div>
+        </form>
+        <div id="add-error" class="text-error mt-2" style="display:none"></div>
+      </div>
+      <div class="card p-4">
+        <h2 class="mb-3">Patients et Médecins</h2>
+        <table class="table table-striped" id="table-users">
+          <thead>
+            <tr>
+              <th>Nom</th><th>Prénom</th><th>Email</th><th>Rôle</th><th>Dossier</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- MEDECIN -->
+  <div id="vue-staff" class="hidden">
+    <section>
+      <div class="card p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2>Liste des Patients</h2>
+          <div>
+            <button class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#addPatientModal">Nouveau Patient</button>
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#linkPatientModal">Lier Patient Existant</button>
+          </div>
+        </div>
+        <table class="table table-striped" id="table-patients">
+          <thead><tr><th>Nom</th><th>Prénom</th><th>Âge</th><th>Sexe</th><th>Antécédents</th><th>Lié</th><th>Actions</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- PATIENT -->
+  <div id="vue-patient" class="hidden">
+    <section>
+      <div class="card p-4 mb-4">
+        <h2 class="mb-3"><i class="bi bi-person-circle"></i> Mes Informations</h2>
+        <div id="patient-info" class="row"></div>
+      </div>
+      <div class="card p-4 mb-4">
+        <h2 class="mb-3"><i class="bi bi-clipboard2-pulse"></i> Dernier Diagnostic</h2>
+        <div id="last-diagnostic"></div>
+      </div>
+      <div class="card p-4 mb-4">
+        <h2 class="mb-3"><i class="bi bi-heart-pulse"></i> Résultats des Examens</h2>
+        <div id="patient-exams"></div>
+      </div>
+      <div class="card p-4">
+        <h2 class="mb-3"><i class="bi bi-clock-history"></i> Historique Médical</h2>
+        <div class="accordion" id="accordionHistory">
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDiag">
+                Diagnostics
+              </button>
+            </h2>
+            <div id="collapseDiag" class="accordion-collapse collapse show" data-bs-parent="#accordionHistory">
+              <div class="accordion-body">
+                <table class="table table-sm" id="history-diagnostics">
+                  <thead><tr><th>Date</th><th>Symptômes</th><th>Cholestérol</th><th>Résultat</th><th>Décision</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSymp">
+                Symptômes enregistrés
+              </button>
+            </h2>
+            <div id="collapseSymp" class="accordion-collapse collapse" data-bs-parent="#accordionHistory">
+              <div class="accordion-body">
+                <div id="history-symptoms"></div>
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseExams">
+                Examens radiologiques
+              </button>
+            </h2>
+            <div id="collapseExams" class="accordion-collapse collapse" data-bs-parent="#accordionHistory">
+              <div class="accordion-body">
+                <div id="history-exams"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Modal Edition (ADMIN) -->
+<div class="modal fade" tabindex="-1" id="editModal" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <form id="form-edit-user">
+    <div class="modal-header"><h5 class="modal-title">Modifier utilisateur</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+    </div>
+    <div class="modal-body row g-2">
+      <input type="hidden" id="edit-id">
+      <div class="col-md-6"><input type="text" id="edit-nom" class="form-control" placeholder="Nom" required></div>
+      <div class="col-md-6"><input type="text" id="edit-prenom" class="form-control" placeholder="Prénom" required></div>
+      <div class="col-md-6"><input type="email" id="edit-email" class="form-control" placeholder="Email" required></div>
+      <div class="col-md-6"><input type="password" id="edit-password" class="form-control" placeholder="Nouveau mot de passe (facultatif)"></div>
+      <div class="col-md-6">
+        <select id="edit-role" class="form-select" required>
+          <option value="patient">Patient</option>
+          <option value="doctor">Médecin</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="submit" class="btn btn-success">Enregistrer</button>
+      <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+    </div>
+    </form>
+  </div></div>
+</div>
+
+<!-- Modal Créer Dossier Médical (ADMIN) -->
+<div class="modal fade" id="medicalRecordModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Créer Dossier Médical</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="form-create-record">
+        <div class="modal-body">
+          <input type="hidden" id="mr-user-id">
+          <p><strong>Patient:</strong> <span id="mr-patient-name"></span></p>
+          <div class="row g-3">
+            <div class="col-md-6"><input type="number" class="form-control" id="mr-age" placeholder="Âge" required></div>
+            <div class="col-md-6"><select class="form-select" id="mr-sexe" required><option value="">Sexe</option><option value="M">Masculin</option><option value="F">Féminin</option></select></div>
+            <div class="col-12"><label class="form-label fw-bold">Antécédents</label></div>
+            <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="mr-diabete"><label class="form-check-label">Diabète</label></div></div>
+            <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="mr-pulmonaires"><label class="form-check-label">Problèmes Pulmonaires</label></div></div>
+            <div class="col-12"><textarea class="form-control" id="mr-autres" rows="2" placeholder="Autres..."></textarea></div>
+          </div>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn btn-primary">Créer</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Ajouter Patient (DOCTOR) -->
+<div class="modal fade" id="addPatientModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Nouveau Patient</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="form-add-patient">
+        <div class="modal-body row g-3">
+          <div class="col-md-6"><input type="text" class="form-control" id="p-nom" placeholder="Nom" required></div>
+          <div class="col-md-6"><input type="text" class="form-control" id="p-prenom" placeholder="Prénom" required></div>
+          <div class="col-md-4"><input type="number" class="form-control" id="p-age" placeholder="Âge" required></div>
+          <div class="col-md-4"><select class="form-select" id="p-sexe" required><option value="">Sexe</option><option value="M">Masculin</option><option value="F">Féminin</option></select></div>
+          <div class="col-12"><label class="form-label fw-bold">Antécédents</label></div>
+          <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="p-diabete"><label class="form-check-label">Diabète</label></div></div>
+          <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="p-pulmonaires"><label class="form-check-label">Problèmes Pulmonaires</label></div></div>
+          <div class="col-12"><textarea class="form-control" id="p-autres" rows="2" placeholder="Autres..."></textarea></div>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn btn-primary">Créer</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Lier Patient Existant (DOCTOR) -->
+<div class="modal fade" id="linkPatientModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Lier un Patient Existant</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted">Sélectionnez un compte patient sans dossier médical :</p>
+        <div id="patients-no-record-list"></div>
+        <form id="form-link-patient" style="display:none" class="mt-3">
+          <input type="hidden" id="lp-user-id">
+          <input type="hidden" id="lp-nom">
+          <input type="hidden" id="lp-prenom">
+          <p><strong>Patient sélectionné:</strong> <span id="lp-name"></span></p>
+          <div class="row g-3">
+            <div class="col-md-6"><input type="number" class="form-control" id="lp-age" placeholder="Âge" required></div>
+            <div class="col-md-6"><select class="form-select" id="lp-sexe" required><option value="">Sexe</option><option value="M">Masculin</option><option value="F">Féminin</option></select></div>
+            <div class="col-12"><label class="form-label fw-bold">Antécédents</label></div>
+            <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="lp-diabete"><label>Diabète</label></div></div>
+            <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="lp-pulmonaires"><label>Problèmes Pulmonaires</label></div></div>
+            <div class="col-12"><textarea class="form-control" id="lp-autres" rows="2" placeholder="Autres..."></textarea></div>
+          </div>
+          <button type="submit" class="btn btn-primary mt-3">Créer Dossier</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Détail Patient (DOCTOR) -->
+<div class="modal fade" id="patientModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Dossier Patient</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="patient-details"></div>
+        <ul class="nav nav-tabs mt-3" role="tablist">
+          <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-symptoms">Symptômes</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-exams">Examens</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-diagnostics">Diagnostics</a></li>
+        </ul>
+        <div class="tab-content p-3 border border-top-0">
+          <div class="tab-pane fade show active" id="tab-symptoms">
+            <button class="btn btn-sm btn-success mb-2" onclick="showAddSymptomForm()">Ajouter</button>
+            <div id="symptom-form" style="display:none" class="card p-3 mb-3">
+              <form id="form-symptoms">
+                <div class="row g-2">
+                  <div class="col-md-4"><label>Douleur thoracique</label><select class="form-select" id="s-chest" required><option value="0">Aucune</option><option value="1">Modérée</option><option value="2">Intense</option></select></div>
+                  <div class="col-md-4"><label>Problèmes respiratoires</label><select class="form-select" id="s-breath" required><option value="0">Aucun</option><option value="1">Modéré</option><option value="2">Sévère</option></select></div>
+                  <div class="col-md-4"><div class="form-check mt-4"><input class="form-check-input" type="checkbox" id="s-sweat"><label>Sueurs froides</label></div></div>
+                  <div class="col-12"><button type="submit" class="btn btn-success btn-sm">Enregistrer</button></div>
+                </div>
+              </form>
+            </div>
+            <div id="symptoms-list"></div>
+          </div>
+          <div class="tab-pane fade" id="tab-exams">
+            <button class="btn btn-sm btn-success mb-2" onclick="showAddExamForm()">Ajouter</button>
+            <div id="exam-form" style="display:none" class="card p-3 mb-3">
+              <form id="form-exams">
+                <div class="row g-2">
+                  <div class="col-md-4"><label>ECG</label><select class="form-select" id="e-ecg" required><option value="0">Normal</option><option value="1">Anormal</option><option value="2">ST Élevé</option></select></div>
+                  <div class="col-md-4"><label>IRM</label><select class="form-select" id="e-mri" required><option value="0">Normal</option><option value="1">Anormal</option></select></div>
+                  <div class="col-md-4"><label>Pulsation</label><input type="number" class="form-control" id="e-pulse" required></div>
+                  <div class="col-md-4"><label>Cholestérol</label><input type="number" class="form-control" id="e-tcho" required></div>
+                  <div class="col-md-4"><label>Glycémie</label><input type="number" class="form-control" id="e-fbs" required></div>
+                  <div class="col-md-4"><label>Échographie</label><input type="text" class="form-control" id="e-echo"></div>
+                  <div class="col-12"><button type="submit" class="btn btn-success btn-sm">Enregistrer</button></div>
+                </div>
+              </form>
+            </div>
+            <div id="exams-list"></div>
+          </div>
+          <div class="tab-pane fade" id="tab-diagnostics">
+            <button class="btn btn-sm btn-primary mb-2" onclick="launchDiagnosis()">Lancer Diagnostic</button>
+            <div id="diagnostics-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+window.onerror = function(msg,src,line,col,err){
+  document.getElementById('debug').innerHTML += "<div style='color:red;'>Erreur JS : "+msg+"</div>";
+};
+document.addEventListener("DOMContentLoaded", function(){
+  let debug = document.getElementById('debug');
+  fetch('/current_user')
+    .then(r=>r.json())
+    .then(data=>{
+      if(!data.user){debug.textContent="Redirection /login";window.location.href="/login";return;}
+      debug.innerHTML = "Rôle : "+data.user.role+"<br>"+JSON.stringify(data.user);
+      document.getElementById('vue-admin').classList.add('hidden');
+      document.getElementById('vue-staff').classList.add('hidden');
+      document.getElementById('vue-patient').classList.add('hidden');
+      if(data.user.role==="admin"){ document.getElementById('vue-admin').classList.remove('hidden'); adminCRUD();}
+      if(data.user.role==="doctor"){ document.getElementById('vue-staff').classList.remove('hidden'); staffView();}
+      if(data.user.role==="patient"){ document.getElementById('vue-patient').classList.remove('hidden'); patientView();}
+    })
+    .catch(err=>{
+      debug.innerHTML = "<div style='color:red;'>Erreur: "+err+"</div>";
+    });
+
+  // ADMIN CRUD
+  function adminCRUD(){
+    chargerUtilisateurs();
+    document.getElementById('add-user').onsubmit=function(e){
+      e.preventDefault();
+      const data={
+        nom:document.getElementById('nom').value,
+        prenom:document.getElementById('prenom').value,
+        email:document.getElementById('email').value,
+        password:document.getElementById('password').value,
+        role:document.getElementById('role').value
+      };
+      fetch('/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+      .then(async res=>{
+        const result = await res.json();
+        if(res.ok){
+          chargerUtilisateurs();
+          this.reset();
+          document.getElementById('add-error').style.display="none";
+        }
+        else {
+          document.getElementById('add-error').textContent = result.error || 'Erreur';
+          document.getElementById('add-error').style.display="block";
+        }
+      })
+      .catch(err=>{
+        document.getElementById('add-error').textContent = "Erreur réseau: " + err;
+        document.getElementById('add-error').style.display="block";
+      });
+    };
+  }
+  
+  function chargerUtilisateurs(){
+    fetch('/users')
+      .then(r=>r.json())
+      .then(users=>{
+        if(!Array.isArray(users)){
+          console.error("Erreur: users n'est pas un tableau", users);
+          alert("Erreur lors du chargement des utilisateurs: " + (users.error || 'Erreur inconnue'));
+          return;
+        }
+        window._adminUsers=users;
+        const tb=document.querySelector('#table-users tbody'); tb.innerHTML='';
+        users.forEach((u,i)=>{
+          const dossierBtn = u.role==='patient' && !u.has_medical_record ? 
+            `<button class="btn btn-sm btn-info" onclick="creerDossierMedical(${u.id},'${u.nom}','${u.prenom}')">Créer Dossier</button>` : 
+            (u.role==='patient' ? '<span class="badge bg-success">✓</span>' : '-');
+          tb.innerHTML+=`<tr>
+            <td>${u.nom}</td><td>${u.prenom}</td><td>${u.email}</td><td>${u.role}</td>
+            <td>${dossierBtn}</td>
+            <td>
+              <button class="btn btn-edit btn-modify me-1" onclick="editerUtilisateur(${i})">Modifier</button>
+              <button class="btn btn-delete btn-modify" onclick="supprimerUtilisateur(${u.id})">Supprimer</button>
+            </td>
+          </tr>`;
+        });
+      })
+      .catch(err=>{
+        console.error("Erreur chargement utilisateurs:", err);
+        alert("Erreur réseau: " + err);
+      });
+  }
+  
+  window.editerUtilisateur = function(i){
+    const u = window._adminUsers[i];
+    document.getElementById('edit-id').value=u.id;
+    document.getElementById('edit-nom').value=u.nom;
+    document.getElementById('edit-prenom').value=u.prenom;
+    document.getElementById('edit-email').value=u.email;
+    document.getElementById('edit-role').value=u.role;
+    document.getElementById('edit-password').value='';
+    new bootstrap.Modal(document.getElementById('editModal')).show();
+  }
+  
+  document.getElementById('form-edit-user').onsubmit=function(e){
+    e.preventDefault();
+    const id=document.getElementById('edit-id').value;
+    const data={
+      nom:document.getElementById('edit-nom').value,
+      prenom:document.getElementById('edit-prenom').value,
+      email:document.getElementById('edit-email').value,
+      role:document.getElementById('edit-role').value
+    };
+    if(document.getElementById('edit-password').value) data.password = document.getElementById('edit-password').value;
+    fetch(`/users/${id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    .then(r=>r.json())
+    .then(result=>{
+      if(result.error){
+        alert("Erreur: " + result.error);
+      } else {
+        chargerUtilisateurs();
+        bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
+      }
+    })
+    .catch(err=>alert("Erreur réseau: " + err));
+  };
+  
+  window.supprimerUtilisateur = function(id){
+    if(confirm("Confirmer la suppression ?"))
+      fetch(`/users/${id}`,{method:'DELETE'})
+        .then(r=>r.json())
+        .then(result=>{
+          if(result.error) alert("Erreur: " + result.error);
+          else chargerUtilisateurs();
+        })
+        .catch(err=>alert("Erreur: " + err));
+  }
+
+  window.creerDossierMedical = function(userId, nom, prenom){
+    document.getElementById('mr-user-id').value = userId;
+    document.getElementById('mr-patient-name').textContent = nom + ' ' + prenom;
+    new bootstrap.Modal(document.getElementById('medicalRecordModal')).show();
+  }
+  
+  document.getElementById('form-create-record').onsubmit=function(e){
+    e.preventDefault();
+    const userId = document.getElementById('mr-user-id').value;
+    const data={
+      age:document.getElementById('mr-age').value,
+      sexe:document.getElementById('mr-sexe').value,
+      diabete:document.getElementById('mr-diabete').checked,
+      problemes_pulmonaires:document.getElementById('mr-pulmonaires').checked,
+      autres_antecedents:document.getElementById('mr-autres').value
+    };
+    fetch(`/api/create_medical_record/${userId}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    .then(async res=>{
+      const result = await res.json();
+      if(res.ok){
+        alert('Dossier médical créé avec succès');
+        bootstrap.Modal.getInstance(document.getElementById('medicalRecordModal')).hide();
+        this.reset();
+        chargerUtilisateurs();
+      } else {
+        alert("Erreur: " + (result.error || 'Erreur inconnue'));
+      }
+    })
+    .catch(err=>alert("Erreur réseau: " + err));
+  };
+
+  // MEDECIN
+  let currentPatientId = null;
+  function staffView(){
+    chargerPatientsDoctor();
+    loadPatientsWithoutRecord();
+  }
+  
+  function chargerPatientsDoctor(){
+    fetch('/api/patients')
+      .then(r=>r.json())
+      .then(rows=>{
+        if(!Array.isArray(rows)){
+          console.error("Erreur: patients n'est pas un tableau", rows);
+          alert("Erreur: " + (rows.error || 'Erreur inconnue'));
+          return;
+        }
+        const tb=document.querySelector('#table-patients tbody'); tb.innerHTML='';
+        rows.forEach(p=>{
+          const ant = [];
+          if(p.diabete) ant.push('Diabète');
+          if(p.problemes_pulmonaires) ant.push('Pulmonaire');
+          const linkedBadge = p.linked ? '<span class="badge bg-success">Oui</span>' : '<span class="badge bg-secondary">Non</span>';
+          tb.innerHTML+=`<tr>
+            <td>${p.nom}</td><td>${p.prenom}</td><td>${p.age}</td><td>${p.sexe}</td>
+            <td>${ant.join(', ') || 'Aucun'}</td>
+            <td>${linkedBadge}</td>
+            <td>
+              <button class="btn btn-sm btn-primary" onclick="viewPatient(${p.id})">Voir</button>
+              <button class="btn btn-sm btn-danger" onclick="deletePatientDoc(${p.id})">Supprimer</button>
+            </td>
+          </tr>`;
+        });
+      })
+      .catch(err=>{
+        console.error("Erreur:", err);
+        alert("Erreur réseau: " + err);
+      });
+  }
+  
+  function loadPatientsWithoutRecord(){
+    fetch('/api/patients_without_record')
+      .then(r=>r.json())
+      .then(patients=>{
+        if(!Array.isArray(patients)){
+          console.error("Erreur patients sans dossier:", patients);
+          return;
+        }
+        const list = document.getElementById('patients-no-record-list');
+        list.innerHTML = '';
+        if(patients.length === 0){
+          list.innerHTML = '<p class="text-muted">Aucun patient sans dossier médical.</p>';
+        } else {
+          patients.forEach(p=>{
+            list.innerHTML += `<button class="btn btn-outline-primary w-100 mb-2 text-start" onclick="selectPatientToLink(${p.user_id},'${p.nom}','${p.prenom}')">${p.nom} ${p.prenom} (${p.email})</button>`;
+          });
+        }
+      })
+      .catch(err=>console.error("Erreur:", err));
+  }
+  
+  window.selectPatientToLink = function(userId, nom, prenom){
+    document.getElementById('lp-user-id').value = userId;
+    document.getElementById('lp-nom').value = nom;
+    document.getElementById('lp-prenom').value = prenom;
+    document.getElementById('lp-name').textContent = nom + ' ' + prenom;
+    document.getElementById('patients-no-record-list').style.display = 'none';
+    document.getElementById('form-link-patient').style.display = 'block';
+  }
+  
+  document.getElementById('form-add-patient').onsubmit=function(e){
+    e.preventDefault();
+    const data={
+      nom:document.getElementById('p-nom').value,
+      prenom:document.getElementById('p-prenom').value,
+      age:document.getElementById('p-age').value,
+      sexe:document.getElementById('p-sexe').value,
+      diabete:document.getElementById('p-diabete').checked,
+      problemes_pulmonaires:document.getElementById('p-pulmonaires').checked,
+      autres_antecedents:document.getElementById('p-autres').value
+    };
+    fetch('/api/patients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    .then(r=>r.json())
+    .then(result=>{
+      if(result.error){
+        alert("Erreur: " + result.error);
+      } else {
+        chargerPatientsDoctor();
+        bootstrap.Modal.getInstance(document.getElementById('addPatientModal')).hide();
+        this.reset();
+      }
+    })
+    .catch(err=>alert("Erreur: " + err));
+  };
+  
+  document.getElementById('form-link-patient').onsubmit=function(e){
+    e.preventDefault();
+    const data={
+      user_id: parseInt(document.getElementById('lp-user-id').value),
+      nom: document.getElementById('lp-nom').value,
+      prenom: document.getElementById('lp-prenom').value,
+      age:document.getElementById('lp-age').value,
+      sexe:document.getElementById('lp-sexe').value,
+      diabete:document.getElementById('lp-diabete').checked,
+      problemes_pulmonaires:document.getElementById('lp-pulmonaires').checked,
+      autres_antecedents:document.getElementById('lp-autres').value
+    };
+    fetch('/api/patients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    .then(r=>r.json())
+    .then(result=>{
+      if(result.error){
+        alert("Erreur: " + result.error);
+      } else {
+        chargerPatientsDoctor();
+        loadPatientsWithoutRecord();
+        bootstrap.Modal.getInstance(document.getElementById('linkPatientModal')).hide();
+        this.reset();
+        document.getElementById('patients-no-record-list').style.display = 'block';
+        document.getElementById('form-link-patient').style.display = 'none';
+      }
+    })
+    .catch(err=>alert("Erreur: " + err));
+  };
+  
+  window.viewPatient = function(id){
+    currentPatientId = id;
+    fetch(`/api/patients/${id}`)
+      .then(r=>r.json())
+      .then(data=>{
+        if(data.error){
+          alert("Erreur: " + data.error);
+          return;
+        }
+        const p = data.patient;
+        document.getElementById('patient-details').innerHTML=`<strong>Nom:</strong> ${p.nom} ${p.prenom} | <strong>Âge:</strong> ${p.age} | <strong>Sexe:</strong> ${p.sexe}`;
+        
+        const sl = document.getElementById('symptoms-list'); sl.innerHTML='';
+        data.symptoms.forEach(s=>{
+          sl.innerHTML+=`<div class="card p-2 mb-2"><small><strong>Date:</strong> ${s.date} | Douleur: ${s.chest_pain} | Respiration: ${s.breath_problems}</small></div>`;
+        });
+        
+        const el = document.getElementById('exams-list'); el.innerHTML='';
+        data.exams.forEach(e=>{
+          el.innerHTML+=`<div class="card p-2 mb-2"><small>ECG: ${e.ecg} | IRM: ${e.mri} | Pouls: ${e.pulse_rate} | Tcho: ${e.tcho}</small></div>`;
+        });
+        
+        const dl = document.getElementById('diagnostics-list'); dl.innerHTML='';
+        data.diagnostics.forEach(d=>{
+          dl.innerHTML+=`<div class="alert alert-info"><strong>${d.result}</strong> - ${d.decision} <br><small>${d.date}</small></div>`;
+        });
+        
+        new bootstrap.Modal(document.getElementById('patientModal')).show();
+      })
+      .catch(err=>alert("Erreur: " + err));
+  }
+  
+  window.showAddSymptomForm=function(){document.getElementById('symptom-form').style.display='block';}
+  window.showAddExamForm=function(){document.getElementById('exam-form').style.display='block';}
+  
+  document.getElementById('form-symptoms').onsubmit=function(e){
+    e.preventDefault();
+    const data={
+      patient_id:currentPatientId,
+      chest_pain:document.getElementById('s-chest').value,
+      breath_problems:document.getElementById('s-breath').value,
+      cold_sweat:document.getElementById('s-sweat').checked
+    };
+    fetch('/api/symptoms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    .then(r=>r.json())
+    .then(result=>{
+      if(result.error) alert("Erreur: " + result.error);
+      else {
+        viewPatient(currentPatientId);
+        this.reset();
+        document.getElementById('symptom-form').style.display='none';
+      }
+    })
+    .catch(err=>alert("Erreur: " + err));
+  };
+  
+  document.getElementById('form-exams').onsubmit=function(e){
+    e.preventDefault();
+    const data={
+      patient_id:currentPatientId,
+      ecg:document.getElementById('e-ecg').value,
+      mri:document.getElementById('e-mri').value,
+      pulse_rate:document.getElementById('e-pulse').value,
+      tcho:document.getElementById('e-tcho').value,
+      fbs:document.getElementById('e-fbs').value,
+      echographie:document.getElementById('e-echo').value
+    };
+    fetch('/api/exams',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    .then(r=>r.json())
+    .then(result=>{
+      if(result.error) alert("Erreur: " + result.error);
+      else {
+        viewPatient(currentPatientId);
+        this.reset();
+        document.getElementById('exam-form').style.display='none';
+      }
+    })
+    .catch(err=>alert("Erreur: " + err));
+  };
+  
+  window.launchDiagnosis=function(){
+    fetch(`/api/diagnose/${currentPatientId}`,{method:'POST'})
+    .then(r=>r.json())
+    .then(result=>{
+      if(result.error){
+        alert("Erreur: " + result.error);
+      } else {
+        alert(`Diagnostic: ${result.type}\nGravité: ${result.gravite}\nDécision: ${result.decision}`);
+        viewPatient(currentPatientId);
+      }
+    })
+    .catch(err=>alert("Erreur: " + err));
+  }
+  
+  window.deletePatientDoc=function(id){
+    if(confirm('Supprimer ce patient ?')){
+      fetch(`/api/patients/${id}`,{method:'DELETE'})
+        .then(r=>r.json())
+        .then(result=>{
+          if(result.error) alert("Erreur: " + result.error);
+          else chargerPatientsDoctor();
+        })
+        .catch(err=>alert("Erreur: " + err));
+    }
+  }
+
+  // PATIENT
+  function patientView(){
+    fetch('/api/my_info')
+      .then(r=>r.json())
+      .then(data=>{
+        if(data.error){
+          alert("Erreur: " + data.error);
+          return;
+        }
+        const info = document.getElementById('patient-info');
+        if(data.patient){
+          const p = data.patient;
+          const ant = [];
+          if(p.diabete) ant.push('Diabète');
+          if(p.problemes_pulmonaires) ant.push('Problèmes pulmonaires');
+          if(p.autres_antecedents) ant.push(p.autres_antecedents);
+          info.innerHTML=`
+            <div class="col-md-3"><strong>Nom:</strong> ${p.nom} ${p.prenom}</div>
+            <div class="col-md-2"><strong>Âge:</strong> ${p.age} ans</div>
+            <div class="col-md-2"><strong>Sexe:</strong> ${p.sexe}</div>
+            <div class="col-md-5"><strong>Antécédents:</strong> ${ant.length ? ant.join(', ') : 'Aucun'}</div>
+          `;
+        } else {
+          info.innerHTML=`<div class="col-12"><p class="text-muted">Aucun dossier médical créé pour ce compte.</p></div>`;
+        }
+      })
+      .catch(err=>alert("Erreur: " + err));
+
+    fetch('/api/my_diagnostics_full')
+      .then(r=>r.json())
+      .then(data=>{
+        if(data.error){
+          console.error("Erreur diagnostics:", data.error);
+          return;
+        }
+        const lastDiag = document.getElementById('last-diagnostic');
+        if(data.diagnostics.length > 0){
+          const d = data.diagnostics[0];
+          lastDiag.innerHTML=`
+            <div class="alert alert-info">
+              <div class="row">
+                <div class="col-md-3"><strong>Date:</strong><br>${d.date}</div>
+                <div class="col-md-3"><strong>Type:</strong><br><span class="badge bg-danger">${d.result}</span></div>
+                <div class="col-md-3"><strong>Cholestérol:</strong><br>${d.tcho} mg/dL</div>
+                <div class="col-md-3"><strong>Décision:</strong><br>${d.decision}</div>
+              </div>
+              <hr>
+              <p class="mb-0"><strong>Symptômes:</strong> ${d.symptome}</p>
+            </div>
+          `;
+        } else {
+          lastDiag.innerHTML=`<p class="text-muted">Aucun diagnostic disponible.</p>`;
+        }
+
+        const examsDiv = document.getElementById('patient-exams');
+        if(data.exams.length > 0){
+          const e = data.exams[0];
+          const ecgLabel = ['Normal', 'Anormal', 'ST Élevé'][e.ecg];
+          const mriLabel = ['Normal', 'Anormal'][e.mri];
+          examsDiv.innerHTML=`
+            <div class="row g-3">
+              <div class="col-md-4">
+                <div class="card text-center p-3">
+                  <h5>ECG</h5>
+                  <p class="mb-0"><span class="badge ${e.ecg==2?'bg-danger':e.ecg==1?'bg-warning':'bg-success'}">${ecgLabel}</span></p>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card text-center p-3">
+                  <h5>IRM</h5>
+                  <p class="mb-0"><span class="badge ${e.mri==1?'bg-warning':'bg-success'}">${mriLabel}</span></p>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card text-center p-3">
+                  <h5>Pulsation</h5>
+                  <p class="mb-0 fs-4">${e.pulse_rate} bpm</p>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card text-center p-3">
+                  <h5>Cholestérol</h5>
+                  <p class="mb-0 fs-4">${e.tcho} mg/dL</p>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card text-center p-3">
+                  <h5>Glycémie (FBS)</h5>
+                  <p class="mb-0 fs-4">${e.fbs} mg/dL</p>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card text-center p-3">
+                  <h5>Échographie</h5>
+                  <p class="mb-0">${e.echographie || 'N/A'}</p>
+                </div>
+              </div>
+            </div>
+            <p class="text-muted mt-3 mb-0"><small>Date de l'examen: ${e.date}</small></p>
+          `;
+        } else {
+          examsDiv.innerHTML=`<p class="text-muted">Aucun examen disponible.</p>`;
+        }
+
+        const histDiag = document.querySelector('#history-diagnostics tbody');
+        histDiag.innerHTML='';
+        data.diagnostics.forEach(d=>{
+          histDiag.innerHTML+=`<tr>
+            <td>${d.date}</td><td>${d.symptome}</td><td>${d.tcho}</td>
+            <td><span class="badge bg-info">${d.result}</span></td><td>${d.decision}</td>
+          </tr>`;
+        });
+
+        const histSymp = document.getElementById('history-symptoms');
+        histSymp.innerHTML='';
+        data.symptoms.forEach(s=>{
+          const cpLabel = ['Aucune', 'Modérée', 'Intense'][s.chest_pain];
+          const bpLabel = ['Aucun', 'Modéré', 'Sévère'][s.breath_problems];
+          histSymp.innerHTML+=`<div class="card p-2 mb-2">
+            <small><strong>Date:</strong> ${s.date} | <strong>Douleur thoracique:</strong> ${cpLabel} | 
+            <strong>Problèmes respiratoires:</strong> ${bpLabel} | <strong>Sueurs froides:</strong> ${s.cold_sweat?'Oui':'Non'}</small>
+          </div>`;
+        });
+
+        const histExams = document.getElementById('history-exams');
+        histExams.innerHTML='';
+        data.exams.forEach(e=>{
+          histExams.innerHTML+=`<div class="card p-2 mb-2">
+            <small><strong>Date:</strong> ${e.date} | ECG: ${e.ecg} | IRM: ${e.mri} | Pouls: ${e.pulse_rate} | 
+            Cholestérol: ${e.tcho} | Glycémie: ${e.fbs} | Écho: ${e.echographie||'N/A'}</small>
+          </div>`;
+        });
+      })
+      .catch(err=>console.error("Erreur:", err));
+  }
+});
+</script>
+
+</body>
+</html>
